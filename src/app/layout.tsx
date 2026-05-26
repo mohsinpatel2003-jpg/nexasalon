@@ -246,6 +246,7 @@ const jsonLd = {
 
 import LenisProvider from "@/components/LenisProvider";
 import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
 
 export default function RootLayout({
   children,
@@ -294,6 +295,9 @@ export default function RootLayout({
             `,
           }}
         />
+        
+        {/* Vercel Web Analytics */}
+        <Analytics />
       </body>
     </html>
   );
