@@ -82,7 +82,7 @@ export default function AboutSection() {
 
           {/* Right — Value Props Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {values.map((value, index) => (
+            {values.map((value) => (
               <motion.div
                 key={value.title}
                 className="bento-card"

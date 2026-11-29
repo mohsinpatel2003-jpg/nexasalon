@@ -19,11 +19,29 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
+      setIsScrolled(window.scrollY > 40);
     };
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Close mobile drawer on Escape and lock body scroll while open
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileMenuOpen]);
 
   const handleNavClick = (href: string) => {
     setIsMobileMenuOpen(false);
@@ -35,28 +53,38 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
 
   return (
     <>
+      <a href="#main-content" className="skip-link rounded-br-xl text-sm font-semibold">
+        Skip to main content
+      </a>
+
       {/* ── Top Info Bar ── */}
       <div
-        className="hidden lg:block w-full py-2 text-xs tracking-wide border-b border-[rgba(212,175,55,0.15)]"
+        className="hidden lg:block w-full py-2 text-xs tracking-wide border-b"
         style={{
-          background: "var(--color-obsidian-soft)",
-          color: "rgba(245,245,247,0.75)",
+          background: "var(--color-onyx)",
+          borderColor: "rgba(183, 110, 121, 0.2)",
+          color: "rgba(250, 250, 250, 0.85)",
         }}
       >
         <div className="container-luxury flex items-center justify-between">
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5">
-              <Phone size={12} className="text-[var(--color-gold)]" />
-              <a href="tel:+918980985506" className="hover:text-[var(--color-gold)] transition-colors">+91 89809 85506</a>
+              <Phone size={12} style={{ color: "var(--color-rose-gold-light)" }} />
+              <a
+                href="tel:+918980985506"
+                className="hover:text-[var(--color-rose-gold-light)] transition-colors"
+              >
+                +91 89809 85506
+              </a>
             </span>
             <span className="flex items-center gap-1.5">
-              <MapPin size={12} className="text-[var(--color-gold)]" />
-              Premaldeep Square, Silvassa
+              <MapPin size={12} style={{ color: "var(--color-rose-gold-light)" }} />
+              Premaldeep Square, Kilvani Naka, Silvassa
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Clock size={12} className="text-[var(--color-gold)]" />
-            Open All Days 10AM–8PM | Weekend booking recommended
+            <Clock size={12} style={{ color: "var(--color-rose-gold-light)" }} />
+            Open All Days 10 AM – 8 PM · Weekend booking recommended
           </div>
         </div>
       </div>
@@ -64,31 +92,35 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
       {/* ── Main Navbar ── */}
       <motion.header
         id="main-navbar"
-        className={`fixed top-0 lg:top-[33px] left-0 right-0 z-50 transition-all duration-500 ${
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
           isScrolled
-            ? "glass-surface-strong shadow-lg lg:!top-0"
-            : "bg-transparent border-b border-[rgba(212,175,55,0.05)]"
+            ? "glass-surface-strong shadow-lg lg:top-0"
+            : "bg-white/60 backdrop-blur-md border-b border-[rgba(183,110,121,0.1)] lg:top-[33px]"
         }`}
-        initial={{ y: -100 }}
+        initial={{ y: -80 }}
         animate={{ y: 0 }}
-        transition={{ type: "spring", stiffness: 100, damping: 20 }}
+        transition={{ type: "spring", stiffness: 120, damping: 22 }}
       >
         <div className="container-luxury flex items-center justify-between h-[72px]">
-          {/* Logo */}
+          {/* Logo — always lightMode on pearl/white header */}
           <a
             href="#home"
             onClick={(e) => {
               e.preventDefault();
               handleNavClick("#home");
             }}
-            className="flex items-center gap-2.5 cursor-pointer no-underline"
-            aria-label="Nexa Home"
+            className="flex items-center cursor-pointer no-underline rounded-lg focus-visible:outline-2 focus-visible:outline-[var(--color-rose-gold)] focus-visible:outline-offset-4"
+            aria-label="Nexa Beauty Salon Home"
           >
-            <Logo height="42px" lightMode={isScrolled} />
+            <Logo height={40} lightMode />
           </a>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-8" role="navigation" aria-label="Main navigation">
+          <nav
+            className="hidden lg:flex items-center gap-8"
+            role="navigation"
+            aria-label="Main navigation"
+          >
             {navLinks.map((link) => (
               <a
                 key={link.href}
@@ -97,7 +129,8 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
                   e.preventDefault();
                   handleNavClick(link.href);
                 }}
-                className="text-sm font-medium relative cursor-pointer no-underline nav-link-hover text-[var(--color-platinum)]"
+                className="text-sm font-medium relative cursor-pointer no-underline nav-link-hover py-1"
+                style={{ color: "var(--color-deep-slate)" }}
               >
                 {link.label}
               </a>
@@ -108,7 +141,7 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
           <div className="hidden lg:block">
             <button
               id="navbar-book-btn"
-              className="btn-primary"
+              className="btn-primary py-3 px-6 text-sm"
               onClick={onBookingOpen}
               type="button"
             >
@@ -119,14 +152,19 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
           {/* Mobile Menu Toggle */}
           <button
             id="mobile-menu-toggle"
-            className="lg:hidden p-2 rounded-xl"
-            style={{ color: "var(--color-platinum)", background: "transparent", border: "none" }}
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="lg:hidden p-2.5 rounded-xl transition-colors hover:bg-[rgba(183,110,121,0.08)]"
+            style={{
+              color: "var(--color-deep-slate)",
+              background: "transparent",
+              border: "1px solid rgba(183,110,121,0.15)",
+            }}
+            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
             aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-drawer"
             type="button"
           >
-            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </motion.header>
@@ -137,20 +175,25 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
           <>
             {/* Backdrop */}
             <motion.div
-              className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-sm lg:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMobileMenuOpen(false)}
+              aria-hidden="true"
             />
 
             {/* Drawer Panel */}
             <motion.div
               id="mobile-drawer"
-              className="fixed top-0 right-0 bottom-0 w-[85%] max-w-[380px] z-[100] lg:hidden overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile Navigation"
+              className="fixed top-0 right-0 bottom-0 w-[85%] max-w-[380px] z-[60] lg:hidden overflow-y-auto flex flex-col justify-between"
               style={{
-                background: "var(--color-obsidian-soft)",
-                borderLeft: "1px solid var(--color-glass-border)",
+                background: "var(--color-onyx)",
+                borderLeft: "1px solid rgba(183, 110, 121, 0.25)",
+                boxShadow: "-12px 0 40px rgba(0, 0, 0, 0.4)",
               }}
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
@@ -162,80 +205,95 @@ export default function Navbar({ onBookingOpen }: { onBookingOpen: () => void })
                 mass: 0.8,
               }}
             >
-              {/* Close Button */}
-              <div className="flex justify-end p-5">
-                <button
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="p-2 rounded-xl"
-                  style={{
-                    background: "rgba(212,175,55,0.1)",
-                    color: "var(--color-platinum)",
-                    border: "none",
-                  }}
-                  aria-label="Close menu"
-                  type="button"
+              <div>
+                {/* Header & Close Button */}
+                <div
+                  className="flex items-center justify-between p-5 border-b"
+                  style={{ borderColor: "rgba(255,255,255,0.08)" }}
                 >
-                  <X size={20} />
-                </button>
+                  <Logo height={34} lightMode={false} />
+                  <button
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="p-2.5 rounded-xl cursor-pointer transition-colors hover:bg-white/10"
+                    style={{
+                      background: "rgba(183, 110, 121, 0.16)",
+                      color: "#FAFAFA",
+                      border: "1px solid rgba(183, 110, 121, 0.3)",
+                    }}
+                    aria-label="Close menu"
+                    type="button"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                {/* Mobile Links */}
+                <nav className="px-6 py-4" role="navigation" aria-label="Mobile navigation">
+                  {navLinks.map((link, i) => (
+                    <motion.a
+                      key={link.href}
+                      href={link.href}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleNavClick(link.href);
+                      }}
+                      className="block py-4 text-lg font-medium cursor-pointer no-underline transition-colors hover:text-[var(--color-rose-gold-light)]"
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        color: "#FAFAFA",
+                        borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+                      }}
+                      initial={{ x: 30, opacity: 0 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{
+                        delay: 0.05 + i * 0.05,
+                        duration: 0.3,
+                      }}
+                    >
+                      {link.label}
+                    </motion.a>
+                  ))}
+
+                  {/* Mobile CTA */}
+                  <button
+                    className="btn-primary w-full mt-7"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      onBookingOpen();
+                    }}
+                    type="button"
+                  >
+                    Book Your Appointment
+                  </button>
+                </nav>
               </div>
 
-              {/* Mobile Links */}
-              <nav className="px-6 pb-8" role="navigation" aria-label="Mobile navigation">
-                {navLinks.map((link, i) => (
-                  <motion.a
-                    key={link.href}
-                    href={link.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleNavClick(link.href);
-                    }}
-                    className="block py-4 text-lg font-medium cursor-pointer no-underline"
-                    style={{
-                      fontFamily: "var(--font-display)",
-                      color: "var(--color-platinum)",
-                      borderBottom: "1px solid var(--color-glass-border-light)",
-                    }}
-                    initial={{ x: 40, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{
-                      delay: 0.1 + i * 0.06,
-                      type: "spring",
-                      stiffness: 200,
-                      damping: 20,
-                    }}
+              {/* Mobile Contact Info */}
+              <div
+                className="px-6 py-6 space-y-3 text-sm border-t"
+                style={{
+                  borderColor: "rgba(255,255,255,0.08)",
+                  color: "rgba(250, 250, 250, 0.78)",
+                }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Phone size={14} style={{ color: "var(--color-rose-gold-light)" }} />
+                  <a
+                    href="tel:+918980985506"
+                    className="hover:text-[var(--color-rose-gold-light)] transition-colors"
                   >
-                    {link.label}
-                  </motion.a>
-                ))}
-
-                {/* Mobile CTA */}
-                <button
-                  className="btn-primary w-full mt-8"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    onBookingOpen();
-                  }}
-                  type="button"
-                >
-                  Book Your Appointment
-                </button>
-
-                {/* Mobile Contact Info */}
-                <div className="mt-8 space-y-3 text-sm" style={{ color: "var(--color-platinum-dark)" }}>
-                  <div className="flex items-center gap-2">
-                    <Phone size={14} style={{ color: "var(--color-gold)" }} />
-                    <a href="tel:+918980985506" className="hover:text-[var(--color-gold)] transition-colors">+91 89809 85506</a>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MapPin size={14} style={{ color: "var(--color-gold)" }} />
-                    Premaldeep Square, Silvassa
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Clock size={14} style={{ color: "var(--color-gold)" }} />
-                    Open All Days: 10AM–8PM (Weekend booking recommended)
-                  </div>
+                    +91 89809 85506
+                  </a>
                 </div>
-              </nav>
+                <div className="flex items-center gap-2.5">
+                  <MapPin size={14} style={{ color: "var(--color-rose-gold-light)" }} />
+                  <span>Premaldeep Square, Kilvani Naka, Silvassa</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Clock size={14} style={{ color: "var(--color-rose-gold-light)" }} />
+                  <span>Open All Days: 10 AM – 8 PM</span>
+                </div>
+              </div>
             </motion.div>
           </>
         )}

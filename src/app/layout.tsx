@@ -1,14 +1,35 @@
 import type { Metadata } from "next";
+import { Playfair_Display, DM_Sans } from "next/font/google";
+import Script from "next/script";
+import LenisProvider from "@/components/LenisProvider";
+import { SERVICES } from "@/data/services";
 import "./globals.css";
 
-/**
- * SEO Metadata — Targeting "Best Salon in Silvassa"
- * Structured for maximum local search visibility in Silvassa, Dadra & Nagar Haveli
- */
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-playfair",
+  display: "swap",
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+
+const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID;
+const hasValidGaId =
+  Boolean(GA_MEASUREMENT_ID) && GA_MEASUREMENT_ID !== "G-XXXXXXXXXX";
+
 export const metadata: Metadata = {
-  title: "Nexa Beauty Salon | Best Premium Salon in Silvassa | Hair, Skin & Bridal",
+  metadataBase: new URL("https://nexabeautysalon.com"),
+  title: {
+    default: "Nexa Beauty Salon | Best Premium Salon in Silvassa | Hair, Skin & Bridal",
+    template: "%s | Nexa Beauty Salon Silvassa",
+  },
   description:
-    "Nexa Beauty Salon, Silvassa — The most trusted luxury salon for hair rebonding, keratin treatments, bridal makeup, facials, hair colour & nail art. Trained by L'Oréal, Wella & Schwarzkopf Professional. 4.9★ Google rated | 1000+ happy clients. Book your appointment today!",
+    "Nexa Beauty Salon, Silvassa — Luxury salon for hair rebonding, keratin treatments, bridal makeup, facials, hair colour & nail art. Trained by L'Oréal, Wella & Schwarzkopf Professional. 4.9★ Google rated | 1,000+ happy clients.",
   keywords: [
     "best salon in Silvassa",
     "luxury salon Silvassa",
@@ -23,7 +44,6 @@ export const metadata: Metadata = {
     "salon near Kilvani Naka",
     "hair spa Silvassa",
     "best hair salon Dadra Nagar Haveli",
-    "premium salon near me",
     "hair smoothening Silvassa",
     "balayage highlights Silvassa",
   ],
@@ -31,7 +51,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Nexa Beauty Salon | Best Premium Salon in Silvassa",
     description:
-      "Silvassa's most trusted salon for hair, skin & bridal services. Expert stylists trained by L'Oréal, Wella & Schwarzkopf. 4.9★ rated by 1000+ clients. Visit us at Premaldeep Square, Kilvani Naka.",
+      "Silvassa's trusted luxury salon for hair, skin, nails & bridal artistry. 4.9★ rated by clients. Visit Premaldeep Square, Kilvani Naka.",
     url: "https://nexabeautysalon.com",
     siteName: "Nexa Beauty Salon",
     locale: "en_IN",
@@ -41,7 +61,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Nexa Beauty Salon | Best Premium Salon in Silvassa",
     description:
-      "Transform your look at Silvassa's top-rated luxury salon. Hair, skin, bridal & nail services. Book now!",
+      "Transform your look at Silvassa's top-rated luxury salon. Hair, skin, bridal & nail artistry.",
   },
   robots: {
     index: true,
@@ -59,18 +79,16 @@ export const metadata: Metadata = {
   },
 };
 
-/**
- * Schema.org Structured Data — LocalBusiness + BeautySalon
- * Targeting Google Knowledge Panel and rich results for "salon in Silvassa"
- */
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "BeautySalon",
   name: "Nexa Beauty Salon",
-  image: "https://nexabeautysalon.com/og-image.jpg",
+  image: "https://nexabeautysalon.com/opengraph-image",
   "@id": "https://nexabeautysalon.com",
   url: "https://nexabeautysalon.com",
   telephone: "+91-8980985506",
+  sameAs: ["https://www.instagram.com/nexa.salon/"],
+  hasMap: "https://maps.google.com/?q=Nexa+Beauty+Salon+Premaldeep+Square+Silvassa",
   address: {
     "@type": "PostalAddress",
     streetAddress:
@@ -111,141 +129,22 @@ const jsonLd = {
   hasOfferCatalog: {
     "@type": "OfferCatalog",
     name: "Nexa Beauty Services",
-    itemListElement: [
-      {
-        "@type": "OfferCatalog",
-        name: "Hair Treatments",
-        itemListElement: [
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Hair Rebonding & Smoothening",
-            },
+    itemListElement: SERVICES.map((category) => ({
+      "@type": "OfferCatalog",
+      name: category.title,
+      itemListElement: category.menuSections.flatMap((section) =>
+        section.items.map((item) => ({
+          "@type": "Offer",
+          itemOffered: {
+            "@type": "Service",
+            name: item.name,
+            description: item.description,
           },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Keratin Treatment",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Nanoplastia Silk Treatment",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Hair Botox Renewal",
-            },
-          },
-        ],
-      },
-      {
-        "@type": "OfferCatalog",
-        name: "Hair Colour",
-        itemListElement: [
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Balayage Colour Art",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Global Hair Colour",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Ombre Transformation",
-            },
-          },
-        ],
-      },
-      {
-        "@type": "OfferCatalog",
-        name: "Skin & Facial Services",
-        itemListElement: [
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Whitening Glow Facial",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Gold Radiance Facial",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Hydra Boost Facial",
-            },
-          },
-        ],
-      },
-      {
-        "@type": "OfferCatalog",
-        name: "Bridal & Makeup",
-        itemListElement: [
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Bridal Makeup Package",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Day Glam Makeup",
-            },
-          },
-        ],
-      },
-      {
-        "@type": "OfferCatalog",
-        name: "Nail Services",
-        itemListElement: [
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Luxe Gel Manicure",
-            },
-          },
-          {
-            "@type": "Offer",
-            itemOffered: {
-              "@type": "Service",
-              name: "Signature Pedicure",
-            },
-          },
-        ],
-      },
-    ],
+        }))
+      ),
+    })),
   },
 };
-
-import LenisProvider from "@/components/LenisProvider";
-import Script from "next/script";
 
 export default function RootLayout({
   children,
@@ -253,47 +152,38 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en" dir="ltr" className={`${playfair.variable} ${dmSans.variable}`}>
       <head>
-        {/* Schema.org JSON-LD */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        {/* Preconnect for Google Fonts performance */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&display=swap"
-          rel="stylesheet"
         />
       </head>
       <body className="antialiased">
         <LenisProvider>{children}</LenisProvider>
 
-        {/* Google Analytics 4 Integration */}
-        <Script
-          strategy="afterInteractive"
-          src={`https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX`}
-        />
-        <Script
-          id="ga4-init"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', 'G-XXXXXXXXXX', {
-                page_path: window.location.pathname,
-              });
-            `,
-          }}
-        />
+        {hasValidGaId && (
+          <>
+            <Script
+              strategy="afterInteractive"
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+            />
+            <Script
+              id="ga4-init"
+              strategy="afterInteractive"
+              dangerouslySetInnerHTML={{
+                __html: `
+                  window.dataLayer = window.dataLayer || [];
+                  function gtag(){dataLayer.push(arguments);}
+                  gtag('js', new Date());
+                  gtag('config', '${GA_MEASUREMENT_ID}', {
+                    page_path: window.location.pathname,
+                  });
+                `,
+              }}
+            />
+          </>
+        )}
       </body>
     </html>
   );

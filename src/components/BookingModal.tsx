@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import {
   X,
   Calendar,
-  Clock,
   User,
   Phone,
   Sparkles,
@@ -16,55 +15,35 @@ import {
   Wallet,
   QrCode,
   IndianRupee,
+  ExternalLink,
+  Smartphone,
+  Clock,
+  Receipt,
+  Copy,
+  Check,
 } from "lucide-react";
-import { trackFormSubmit } from "@/lib/analytics";
+import { trackFormSubmit, trackButtonClick } from "@/lib/analytics";
+import { BOOKABLE_SERVICES } from "@/data/services";
+import { generateQrMatrix } from "@/lib/qrcode";
+import BookingCalendar, { getSalonClock, SALON_TIME_SLOTS } from "./BookingCalendar";
 
-/**
- * BookingModal — Radix Dialog with Framer Motion animations
- * 
- * Features:
- * - Spring-based entrance animation
- * - Form validation with soft color feedback
- * - Service selection dropdown
- * - Payment Method Selection (UPI / Pay at Salon)
- * - UPI QR Code Payment Step
- * - Success state animation
- */
+const UPI_ID = "altafpatel925-1@okicici";
+const UPI_DEEP_LINK =
+  "upi://pay?pa=altafpatel925-1@okicici&pn=Altaf%20Patel&cu=INR&am=500&tn=Nexa%20Salon%20Advance";
 
-const serviceOptions = [
-  "Hair Rebonding & Smoothening",
-  "Color & Highlights (Balayage)",
-  "Keratin Treatment",
-  "Hydrating Facial",
-  "Gold Facial",
-  "Bridal Spa Package",
-  "Gel Nail Art",
-  "Acrylic Nail Extensions",
-  "Makeup & Styling",
-  "Pre-Bridal Package",
-  "Hair Spa Treatment",
-  "Threading & Waxing",
-];
-
-const timeSlots = [
-  "10:00 AM",
-  "11:00 AM",
-  "12:00 PM",
-  "1:00 PM",
-  "2:00 PM",
-  "3:00 PM",
-  "4:00 PM",
-  "5:00 PM",
-  "6:00 PM",
-  "7:00 PM",
-];
+const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
 
 interface BookingModalProps {
   isOpen: boolean;
   onClose: () => void;
+  preselectedService?: string;
 }
 
-export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
+export default function BookingModal({
+  isOpen,
+  onClose,
+  preselectedService = "",
+}: BookingModalProps) {
   const [step, setStep] = useState<"form" | "upi_payment" | "success">("form");
   const [formState, setFormState] = useState({
     name: "",
@@ -73,18 +52,87 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
     date: "",
     time: "",
     paymentMethod: "", // "upi" | "pay_at_salon"
+    utrRef: "",
+    offHoursBooking: false,
   });
-  const [errors, setErrors] = useState<Record<string, boolean>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  // Derive pre-selected service cleanly without calling setState in useEffect
+  const matchedPreselect = useMemo(() => {
+    if (!preselectedService) return "";
+    return (
+      BOOKABLE_SERVICES.find(
+        (s) => s.value === preselectedService || s.category === preselectedService
+      )?.value ?? ""
+    );
+  }, [preselectedService]);
+
+  const effectiveService = formState.service || matchedPreselect;
+
+  const selectedServiceInfo = useMemo(
+    () => BOOKABLE_SERVICES.find((s) => s.value === effectiveService),
+    [effectiveService]
+  );
+
+  // Offline / client-rendered standard UPI QR matrix
+  const qrMatrix = useMemo(() => generateQrMatrix(UPI_DEEP_LINK), []);
+
+  const handleDateSelect = useCallback((date: string) => {
+    setFormState((prev) => ({ ...prev, date }));
+    setErrors((prev) => {
+      if (!prev.date) return prev;
+      const next = { ...prev };
+      delete next.date;
+      return next;
+    });
+  }, []);
+
+  const handleTimeSelect = useCallback((time: string) => {
+    setFormState((prev) => ({ ...prev, time }));
+    setErrors((prev) => {
+      if (!prev.time) return prev;
+      const next = { ...prev };
+      delete next.time;
+      return next;
+    });
+  }, []);
+
+  const handleOffHoursChange = useCallback((offHoursBooking: boolean) => {
+    setFormState((prev) =>
+      prev.offHoursBooking === offHoursBooking ? prev : { ...prev, offHoursBooking }
+    );
+  }, []);
 
   const validateForm = () => {
-    const newErrors: Record<string, boolean> = {};
-    if (!formState.name.trim()) newErrors.name = true;
-    if (!formState.phone.trim() || formState.phone.length < 10) newErrors.phone = true;
-    if (!formState.service) newErrors.service = true;
-    if (!formState.date) newErrors.date = true;
-    if (!formState.time) newErrors.time = true;
-    if (!formState.paymentMethod) newErrors.paymentMethod = true;
+    const newErrors: Record<string, string> = {};
+    if (!formState.name.trim() || formState.name.trim().length < 2) {
+      newErrors.name = "Please enter your full name.";
+    }
+    const normalizedPhone = formState.phone.replace(/[\s()-]/g, "");
+    if (!PHONE_REGEX.test(normalizedPhone)) {
+      newErrors.phone = "Enter a valid 10-digit Indian mobile number.";
+    }
+    if (!effectiveService) {
+      newErrors.service = "Please select a service.";
+    }
+    const clock = getSalonClock();
+    if (!formState.date || formState.date < clock.todayIso) {
+      newErrors.date = "Please choose today or an upcoming day.";
+    }
+    if (!formState.time) {
+      newErrors.time = "Please choose a preferred time slot.";
+    } else if (formState.date === clock.todayIso) {
+      const matchedSlot = SALON_TIME_SLOTS.find((s) => s.label === formState.time);
+      const nowMins = clock.hour * 60 + clock.minute;
+      if (matchedSlot && matchedSlot.hour24 * 60 + matchedSlot.minute <= nowMins + 30) {
+        newErrors.time = "That slot has already passed today. Pick a later time.";
+      }
+    }
+    if (!formState.paymentMethod) {
+      newErrors.paymentMethod = "Please choose a payment preference.";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -94,12 +142,10 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
     if (!validateForm()) return;
 
     setIsSubmitting(true);
-    // Simulate API call for booking draft
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     setIsSubmitting(false);
-    
-    // Track the successful form completion
-    trackFormSubmit(`Booking: ${formState.service}`, true);
+
+    trackFormSubmit(`Booking: ${effectiveService}`, true);
 
     if (formState.paymentMethod === "upi") {
       setStep("upi_payment");
@@ -110,28 +156,64 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
 
   const handleUpiConfirmation = async () => {
     setIsSubmitting(true);
-    // Simulate payment verification
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, 600));
     setIsSubmitting(false);
     setStep("success");
   };
 
-  const handleClose = () => {
+  const resetModalState = useCallback(() => {
     setStep("form");
     setErrors({});
-    setFormState({ name: "", phone: "", service: "", date: "", time: "", paymentMethod: "" });
+    setCopiedUpi(false);
+    setFormState({
+      name: "",
+      phone: "",
+      service: "",
+      date: "",
+      time: "",
+      paymentMethod: "",
+      utrRef: "",
+      offHoursBooking: false,
+    });
+  }, []);
+
+  const handleClose = () => {
     onClose();
   };
 
+  const whatsappConfirmUrl = useMemo(() => {
+    const cleanName = formState.name.trim();
+    const cleanPhone = formState.phone.trim();
+    const cleanUtr = formState.utrRef.trim();
+    const lines = [
+      "Hello Nexa Beauty Salon! I'd like to confirm my appointment:",
+      `• Name: ${cleanName}`,
+      `• Mobile: ${cleanPhone}`,
+      `• Service: ${effectiveService}${selectedServiceInfo ? ` (${selectedServiceInfo.price})` : ""}`,
+      `• Date: ${formState.date}`,
+      `• Time: ${formState.time}`,
+      `• Payment: ${
+        formState.paymentMethod === "upi"
+          ? `₹500 UPI Advance${cleanUtr ? ` (Ref: ${cleanUtr})` : " (Pending Verification)"}`
+          : "Pay at Salon"
+      }`,
+      formState.offHoursBooking ? "• Note: After-Hours Concierge Priority (9 AM Confirm)" : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    return `https://wa.me/918980985506?text=${encodeURIComponent(lines)}`;
+  }, [formState, effectiveService, selectedServiceInfo]);
+
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <AnimatePresence>
+      <AnimatePresence onExitComplete={resetModalState}>
         {isOpen && (
           <Dialog.Portal forceMount>
             {/* Overlay */}
             <Dialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm"
+                className="fixed inset-0 z-[65] bg-black/50 backdrop-blur-sm"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -143,33 +225,28 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
             <Dialog.Content asChild forceMount>
               <motion.div
                 id="booking-modal"
-                className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+                className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
                 <motion.div
-                  className="w-full max-w-lg max-h-[95vh] overflow-y-auto rounded-3xl relative flex flex-col"
+                  className="w-full max-w-xl max-h-[94vh] overflow-y-auto rounded-3xl relative flex flex-col"
                   style={{
                     background: "var(--color-warm-white)",
                     border: "1px solid var(--color-glass-border)",
-                    boxShadow: "0 24px 80px rgba(0,0,0,0.15)",
+                    boxShadow: "0 24px 80px rgba(0, 0, 0, 0.22)",
                   }}
-                  initial={{ scale: 0.9, y: 40 }}
+                  initial={{ scale: 0.94, y: 30 }}
                   animate={{ scale: 1, y: 0 }}
-                  exit={{ scale: 0.9, y: 40 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 300,
-                    damping: 25,
-                    mass: 0.8,
-                  }}
+                  exit={{ scale: 0.94, y: 30 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 26, mass: 0.8 }}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {/* Close Button */}
                   <Dialog.Close asChild>
                     <button
-                      className="absolute top-4 right-4 p-2 rounded-xl z-10 transition-transform duration-200 hover:scale-110 hover:rotate-90 active:scale-95"
+                      className="absolute top-4 right-4 p-2 rounded-xl z-10 transition-transform duration-200 hover:scale-110 active:scale-95"
                       style={{
                         background: "var(--color-cream)",
                         color: "var(--color-deep-slate)",
@@ -185,52 +262,58 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
 
                   {/* Header Area */}
                   <div
-                    className="p-6 md:p-8 border-b"
+                    className="p-5 sm:p-7 border-b"
                     style={{
                       borderColor: "var(--color-glass-border)",
                       background: "var(--color-cream)",
                     }}
                   >
                     <VisuallyHidden.Root>
-                      <Dialog.Title>Book an Appointment</Dialog.Title>
+                      <Dialog.Title>
+                        {step === "success"
+                          ? "Booking Summary Ready"
+                          : step === "upi_payment"
+                          ? "Complete Advance Payment"
+                          : "Book an Appointment"}
+                      </Dialog.Title>
                       <Dialog.Description>
-                        Fill out the form below to schedule your visit.
+                        Choose your service, preferred slot, and payment method at Nexa Beauty Salon.
                       </Dialog.Description>
                     </VisuallyHidden.Root>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-4 pr-8">
                       <div
                         className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-                        style={{
-                          background: "var(--color-rose-gold)",
-                          color: "white",
-                        }}
+                        style={{ background: "var(--color-rose-gold)", color: "white" }}
                       >
-                        {step === "success" ? <CheckCircle2 size={24} /> : step === "upi_payment" ? <QrCode size={24} /> : <Calendar size={24} />}
+                        {step === "success" ? (
+                          <CheckCircle2 size={24} />
+                        ) : step === "upi_payment" ? (
+                          <QrCode size={24} />
+                        ) : (
+                          <Calendar size={24} />
+                        )}
                       </div>
                       <div>
                         <h2
-                          className="text-2xl font-bold"
+                          className="text-xl sm:text-2xl font-bold"
                           style={{
                             fontFamily: "var(--font-display)",
                             color: "var(--color-deep-slate)",
                           }}
                         >
                           {step === "success"
-                            ? "Booking Confirmed"
+                            ? "Reservation Ready"
                             : step === "upi_payment"
                             ? "Complete Advance Payment"
                             : "Reserve Your Glow"}
                         </h2>
-                        <p
-                          className="text-sm mt-1"
-                          style={{ color: "var(--color-deep-slate-light)" }}
-                        >
+                        <p className="text-sm mt-0.5" style={{ color: "var(--color-deep-slate-light)" }}>
                           {step === "success"
-                            ? "We look forward to pampering you."
+                            ? "Tap below to send your booking card to our salon desk."
                             : step === "upi_payment"
-                            ? "Scan the QR code to pay a ₹500 advance."
-                            : "Provide your details to secure your slot."}
+                            ? "Scan the QR code or tap Pay via UPI app for ₹500 advance."
+                            : "Select your service, slot, and preferred payment option."}
                         </p>
                       </div>
                     </div>
@@ -238,8 +321,8 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
 
                   {/* Step 1: Form Area */}
                   {step === "form" && (
-                    <form onSubmit={handleInitialSubmit} className="p-6 md:p-8 space-y-5">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <form onSubmit={handleInitialSubmit} className="p-5 sm:p-7 space-y-5" noValidate>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Name */}
                         <div>
                           <label
@@ -253,19 +336,28 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                           <input
                             id="booking-name"
                             type="text"
-                            placeholder="Jane Doe"
+                            placeholder="e.g., Priya Sharma"
                             className="input-luxury"
+                            aria-invalid={Boolean(errors.name)}
                             value={formState.name}
                             onChange={(e) => {
-                              setFormState({ ...formState, name: e.target.value });
-                              if (errors.name) setErrors({ ...errors, name: false });
+                              const value = e.target.value;
+                              setFormState((prev) => ({ ...prev, name: value }));
+                              if (errors.name) {
+                                setErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next.name;
+                                  return next;
+                                });
+                              }
                             }}
                             style={{
-                              borderColor: errors.name
-                                ? "#EF4444"
-                                : "var(--color-glass-border)",
+                              borderColor: errors.name ? "#EF4444" : "var(--color-glass-border)",
                             }}
                           />
+                          {errors.name && (
+                            <p className="text-xs mt-1 text-red-600">{errors.name}</p>
+                          )}
                         </div>
 
                         {/* Phone */}
@@ -276,24 +368,34 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                             style={{ color: "var(--color-deep-slate-light)" }}
                           >
                             <Phone size={12} className="inline mr-1" />
-                            Phone Number
+                            Mobile Number
                           </label>
                           <input
                             id="booking-phone"
                             type="tel"
-                            placeholder="+91 89809 85506"
+                            inputMode="tel"
+                            placeholder="+91 98765 43210"
                             className="input-luxury"
+                            aria-invalid={Boolean(errors.phone)}
                             value={formState.phone}
                             onChange={(e) => {
-                              setFormState({ ...formState, phone: e.target.value });
-                              if (errors.phone) setErrors({ ...errors, phone: false });
+                              const value = e.target.value;
+                              setFormState((prev) => ({ ...prev, phone: value }));
+                              if (errors.phone) {
+                                setErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next.phone;
+                                  return next;
+                                });
+                              }
                             }}
                             style={{
-                              borderColor: errors.phone
-                                ? "#EF4444"
-                                : "var(--color-glass-border)",
+                              borderColor: errors.phone ? "#EF4444" : "var(--color-glass-border)",
                             }}
                           />
+                          {errors.phone && (
+                            <p className="text-xs mt-1 text-red-600">{errors.phone}</p>
+                          )}
                         </div>
                       </div>
 
@@ -311,26 +413,32 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                           <select
                             id="booking-service"
                             className="input-luxury appearance-none cursor-pointer pr-10"
-                            value={formState.service}
+                            aria-invalid={Boolean(errors.service)}
+                            value={effectiveService}
                             onChange={(e) => {
-                              setFormState({ ...formState, service: e.target.value });
-                              if (errors.service) setErrors({ ...errors, service: false });
+                              const value = e.target.value;
+                              setFormState((prev) => ({ ...prev, service: value }));
+                              if (errors.service) {
+                                setErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next.service;
+                                  return next;
+                                });
+                              }
                             }}
                             style={{
                               borderColor: errors.service
                                 ? "#EF4444"
                                 : "var(--color-glass-border)",
-                              color: formState.service
-                                ? "var(--color-deep-slate)"
-                                : "#9CA3AF",
+                              color: effectiveService ? "var(--color-deep-slate)" : "#6B7280",
                             }}
                           >
                             <option value="" disabled>
                               Choose a service...
                             </option>
-                            {serviceOptions.map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
+                            {BOOKABLE_SERVICES.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.value} ({opt.price})
                               </option>
                             ))}
                           </select>
@@ -340,180 +448,297 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                             style={{ color: "var(--color-deep-slate-light)" }}
                           />
                         </div>
+
+                        {selectedServiceInfo && (
+                          <div
+                            className="mt-2 flex flex-wrap items-center gap-3 text-xs px-3 py-2 rounded-xl"
+                            style={{
+                              background: "rgba(183, 110, 121, 0.08)",
+                              color: "var(--color-deep-slate)",
+                            }}
+                          >
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <Clock size={12} style={{ color: "var(--color-rose-gold)" }} />
+                              {selectedServiceInfo.duration}
+                            </span>
+                            <span className="opacity-40">•</span>
+                            <span
+                              className="font-bold"
+                              style={{ color: "var(--color-rose-gold-dark)" }}
+                            >
+                              {selectedServiceInfo.price}
+                            </span>
+                          </div>
+                        )}
                         {errors.service && (
-                          <motion.p className="text-xs mt-1 text-red-500" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                            Please select a service
-                          </motion.p>
+                          <p className="text-xs mt-1 text-red-600">{errors.service}</p>
                         )}
                       </div>
 
-                      {/* Date & Time Row */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="booking-date"
-                            className="block text-xs font-semibold mb-1.5 uppercase tracking-wider"
-                            style={{ color: "var(--color-deep-slate-light)" }}
-                          >
-                            <Calendar size={12} className="inline mr-1" />
-                            Date
-                          </label>
-                          <input
-                            id="booking-date"
-                            type="date"
-                            className="input-luxury"
-                            value={formState.date}
-                            min={new Date().toISOString().split("T")[0]}
-                            onChange={(e) => {
-                              setFormState({ ...formState, date: e.target.value });
-                              if (errors.date) setErrors({ ...errors, date: false });
-                            }}
-                            style={{
-                              borderColor: errors.date
-                                ? "#EF4444"
-                                : "var(--color-glass-border)",
-                            }}
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="booking-time"
-                            className="block text-xs font-semibold mb-1.5 uppercase tracking-wider"
-                            style={{ color: "var(--color-deep-slate-light)" }}
-                          >
-                            <Clock size={12} className="inline mr-1" />
-                            Time
-                          </label>
-                          <div className="relative">
-                            <select
-                              id="booking-time"
-                              className="input-luxury appearance-none cursor-pointer pr-10"
-                              value={formState.time}
-                              onChange={(e) => {
-                                setFormState({ ...formState, time: e.target.value });
-                                if (errors.time) setErrors({ ...errors, time: false });
-                              }}
-                              style={{
-                                borderColor: errors.time
-                                  ? "#EF4444"
-                                  : "var(--color-glass-border)",
-                                color: formState.time
-                                  ? "var(--color-deep-slate)"
-                                  : "#9CA3AF",
-                              }}
-                            >
-                              <option value="" disabled>Time...</option>
-                              {timeSlots.map((slot) => (
-                                <option key={slot} value={slot}>{slot}</option>
-                              ))}
-                            </select>
-                            <ChevronDown
-                              size={16}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                              style={{ color: "var(--color-deep-slate-light)" }}
-                            />
-                          </div>
-                        </div>
-                      </div>
+                      {/* Interactive Dark-Mode 7-Day Rolling Booking Calendar */}
+                      <BookingCalendar
+                        selectedDate={formState.date}
+                        selectedTime={formState.time}
+                        onDateSelect={handleDateSelect}
+                        onTimeSelect={handleTimeSelect}
+                        onOffHoursChange={handleOffHoursChange}
+                        hasDateError={Boolean(errors.date)}
+                        hasTimeError={Boolean(errors.time)}
+                      />
 
                       {/* Payment Method */}
                       <div>
-                        <label
+                        <span
                           className="block text-xs font-semibold mb-2 uppercase tracking-wider"
                           style={{ color: "var(--color-deep-slate-light)" }}
                         >
                           <Wallet size={12} className="inline mr-1" />
                           Payment Preference
-                        </label>
+                        </span>
                         <div className="grid grid-cols-2 gap-3">
                           <button
                             type="button"
                             onClick={() => {
-                              setFormState({ ...formState, paymentMethod: "upi" });
-                              if (errors.paymentMethod) setErrors({ ...errors, paymentMethod: false });
+                              setFormState((prev) => ({ ...prev, paymentMethod: "upi" }));
+                              setErrors((prev) => {
+                                const next = { ...prev };
+                                delete next.paymentMethod;
+                                return next;
+                              });
                             }}
-                            className="input-luxury flex flex-col items-center justify-center py-4 text-center cursor-pointer transition-all active:scale-[0.98]"
+                            className="input-luxury flex flex-col items-center justify-center py-3.5 text-center cursor-pointer transition-all active:scale-[0.98]"
                             style={{
-                              borderColor: formState.paymentMethod === "upi" ? "var(--color-rose-gold)" : errors.paymentMethod ? "#EF4444" : "var(--color-glass-border)",
-                              background: formState.paymentMethod === "upi" ? "rgba(183,110,121,0.05)" : "transparent",
+                              borderColor:
+                                formState.paymentMethod === "upi"
+                                  ? "var(--color-rose-gold)"
+                                  : errors.paymentMethod
+                                  ? "#EF4444"
+                                  : "var(--color-glass-border)",
+                              background:
+                                formState.paymentMethod === "upi"
+                                  ? "rgba(183, 110, 121, 0.08)"
+                                  : "white",
                             }}
                           >
-                            <QrCode size={20} className="mb-2" style={{ color: formState.paymentMethod === "upi" ? "var(--color-rose-gold)" : "var(--color-deep-slate-light)" }} />
-                            <span className="text-sm font-semibold" style={{ color: "var(--color-deep-slate)" }}>Pay via UPI</span>
-                            <span className="text-[10px]" style={{ color: "var(--color-deep-slate-light)" }}>(₹500 Advance)</span>
+                            <QrCode
+                              size={20}
+                              className="mb-1.5"
+                              style={{
+                                color:
+                                  formState.paymentMethod === "upi"
+                                    ? "var(--color-rose-gold)"
+                                    : "var(--color-deep-slate-light)",
+                              }}
+                            />
+                            <span
+                              className="text-sm font-semibold"
+                              style={{ color: "var(--color-deep-slate)" }}
+                            >
+                              Pay via UPI
+                            </span>
+                            <span
+                              className="text-[11px]"
+                              style={{ color: "var(--color-deep-slate-light)" }}
+                            >
+                              ₹500 Advance
+                            </span>
                           </button>
-                          
+
                           <button
                             type="button"
                             onClick={() => {
-                              setFormState({ ...formState, paymentMethod: "pay_at_salon" });
-                              if (errors.paymentMethod) setErrors({ ...errors, paymentMethod: false });
+                              setFormState((prev) => ({ ...prev, paymentMethod: "pay_at_salon" }));
+                              setErrors((prev) => {
+                                const next = { ...prev };
+                                delete next.paymentMethod;
+                                return next;
+                              });
                             }}
-                            className="input-luxury flex flex-col items-center justify-center py-4 text-center cursor-pointer transition-all active:scale-[0.98]"
+                            className="input-luxury flex flex-col items-center justify-center py-3.5 text-center cursor-pointer transition-all active:scale-[0.98]"
                             style={{
-                              borderColor: formState.paymentMethod === "pay_at_salon" ? "var(--color-rose-gold)" : errors.paymentMethod ? "#EF4444" : "var(--color-glass-border)",
-                              background: formState.paymentMethod === "pay_at_salon" ? "rgba(183,110,121,0.05)" : "transparent",
+                              borderColor:
+                                formState.paymentMethod === "pay_at_salon"
+                                  ? "var(--color-rose-gold)"
+                                  : errors.paymentMethod
+                                  ? "#EF4444"
+                                  : "var(--color-glass-border)",
+                              background:
+                                formState.paymentMethod === "pay_at_salon"
+                                  ? "rgba(183, 110, 121, 0.08)"
+                                  : "white",
                             }}
                           >
-                            <IndianRupee size={20} className="mb-2" style={{ color: formState.paymentMethod === "pay_at_salon" ? "var(--color-rose-gold)" : "var(--color-deep-slate-light)" }} />
-                            <span className="text-sm font-semibold" style={{ color: "var(--color-deep-slate)" }}>Pay at Salon</span>
-                            <span className="text-[10px]" style={{ color: "var(--color-deep-slate-light)" }}>(Full Amount)</span>
+                            <IndianRupee
+                              size={20}
+                              className="mb-1.5"
+                              style={{
+                                color:
+                                  formState.paymentMethod === "pay_at_salon"
+                                    ? "var(--color-rose-gold)"
+                                    : "var(--color-deep-slate-light)",
+                              }}
+                            />
+                            <span
+                              className="text-sm font-semibold"
+                              style={{ color: "var(--color-deep-slate)" }}
+                            >
+                              Pay at Salon
+                            </span>
+                            <span
+                              className="text-[11px]"
+                              style={{ color: "var(--color-deep-slate-light)" }}
+                            >
+                              Full Amount Later
+                            </span>
                           </button>
                         </div>
                         {errors.paymentMethod && (
-                          <motion.p className="text-xs mt-2 text-red-500 text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                            Please select a payment method
-                          </motion.p>
+                          <p className="text-xs mt-1.5 text-red-600 text-center">
+                            {errors.paymentMethod}
+                          </p>
                         )}
                       </div>
 
-                      <div className="pt-2">
+                      <div className="pt-1">
                         <button
                           type="submit"
                           className="btn-primary w-full py-4 text-sm tracking-wide"
                           disabled={isSubmitting}
                         >
-                          {isSubmitting ? "Processing..." : formState.paymentMethod === "upi" ? "Proceed to Payment" : "Confirm Appointment"}
+                          {isSubmitting
+                            ? "Preparing Reservation..."
+                            : formState.paymentMethod === "upi"
+                            ? "Proceed to UPI Advance"
+                            : "Review & Confirm Booking"}
                         </button>
                       </div>
                     </form>
                   )}
 
-                  {/* Step 2: UPI Payment Step */}
+                  {/* Step 2: Offline-Generated SVG UPI Payment Step */}
                   {step === "upi_payment" && (
                     <motion.div
-                      className="p-8 flex flex-col items-center justify-center text-center"
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      className="p-6 sm:p-8 flex flex-col items-center justify-center text-center"
+                      initial={{ opacity: 0, scale: 0.96 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
-                      <div className="mb-6 p-4 rounded-3xl bg-white shadow-sm border border-gray-100 relative">
-                        {/* Real scannable QR Code for Altaf Patel */}
-                        <img 
-                          src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=upi%3A%2F%2Fpay%3Fpa%3Daltafpatel925-1%40okicici%26pn%3DAltaf%2520Patel%26cu%3DINR%26am%3D500" 
-                          alt="UPI QR Code for Altaf Patel" 
-                          className="w-[200px] h-[200px] opacity-90"
-                        />
-                        
-                        {/* Logo in center of QR */}
-                        <div className="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-md border-2 border-gray-100">
-                          <span className="font-display font-bold text-[10px]" style={{ color: "var(--color-rose-gold)" }}>NEXA</span>
-                        </div>
+                      <div className="mb-4 p-4 rounded-3xl bg-white shadow-sm border border-gray-200 relative">
+                        <svg
+                          width={192}
+                          height={192}
+                          viewBox={`0 0 ${qrMatrix.length + 4} ${qrMatrix.length + 4}`}
+                          role="img"
+                          aria-label="UPI Payment QR Code for ₹500 to Altaf Patel"
+                          className="block rounded-lg"
+                        >
+                          <rect
+                            width={qrMatrix.length + 4}
+                            height={qrMatrix.length + 4}
+                            fill="#FFFFFF"
+                          />
+                          {qrMatrix.map((row, rIdx) =>
+                            row.map((filled, cIdx) =>
+                              filled ? (
+                                <rect
+                                  key={`${rIdx}-${cIdx}`}
+                                  x={cIdx + 2}
+                                  y={rIdx + 2}
+                                  width={1}
+                                  height={1}
+                                  fill="#1A1A1A"
+                                />
+                              ) : null
+                            )
+                          )}
+                        </svg>
                       </div>
-                      
-                      <div className="mb-4 text-xs font-medium" style={{ color: "var(--color-deep-slate-light)" }}>
-                        UPI ID: altafpatel925-1@okicici
-                      </div>
-                      
-                      <h3 className="text-xl font-bold mb-2" style={{ fontFamily: "var(--font-display)", color: "var(--color-deep-slate)" }}>Scan to Pay ₹500</h3>
-                      <p className="text-sm mb-6" style={{ color: "var(--color-deep-slate-light)" }}>
-                        Open GPay, PhonePe, or Paytm and scan this QR code to confirm your appointment advance.
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(UPI_ID);
+                            setCopiedUpi(true);
+                            setTimeout(() => setCopiedUpi(false), 2000);
+                          } catch {
+                            // Ignore clipboard permissions failures
+                          }
+                        }}
+                        className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-full cursor-pointer transition-colors hover:opacity-90"
+                        style={{
+                          background: "rgba(183, 110, 121, 0.12)",
+                          color: "var(--color-rose-gold-dark)",
+                        }}
+                        title="Click to copy UPI ID"
+                      >
+                        <span>UPI ID: {UPI_ID}</span>
+                        {copiedUpi ? (
+                          <Check size={12} className="text-emerald-600" />
+                        ) : (
+                          <Copy size={12} />
+                        )}
+                      </button>
+
+                      <h3
+                        className="text-xl font-bold mb-1.5"
+                        style={{
+                          fontFamily: "var(--font-display)",
+                          color: "var(--color-deep-slate)",
+                        }}
+                      >
+                        Pay ₹500 Booking Advance
+                      </h3>
+                      <p
+                        className="text-xs sm:text-sm mb-4 max-w-sm"
+                        style={{ color: "var(--color-deep-slate-light)" }}
+                      >
+                        Scan with GPay, PhonePe, or Paytm—or tap below on mobile—then enter your
+                        UTR reference so our desk can verify it quickly.
                       </p>
+
+                      {/* Mobile 1-Tap UPI Intent Button */}
+                      <a
+                        href={UPI_DEEP_LINK}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold mb-4 transition-colors"
+                        style={{
+                          background: "var(--color-onyx)",
+                          color: "white",
+                        }}
+                      >
+                        <Smartphone size={14} />
+                        Open UPI App Directly
+                      </a>
+
+                      {/* Optional UTR / Transaction Reference */}
+                      <div className="w-full max-w-xs mb-5 text-left">
+                        <label
+                          htmlFor="upi-utr"
+                          className="block text-[11px] font-semibold uppercase tracking-wider mb-1"
+                          style={{ color: "var(--color-deep-slate-light)" }}
+                        >
+                          <Receipt size={11} className="inline mr-1" />
+                          UTR / Transaction Ref (Optional)
+                        </label>
+                        <input
+                          id="upi-utr"
+                          type="text"
+                          maxLength={24}
+                          placeholder="e.g. 432198765432"
+                          className="input-luxury py-2.5 text-sm"
+                          value={formState.utrRef}
+                          onChange={(e) =>
+                            setFormState((prev) => ({ ...prev, utrRef: e.target.value }))
+                          }
+                        />
+                      </div>
 
                       <div className="flex w-full gap-3">
                         <button
-                          className="flex-1 py-3 px-4 rounded-full text-sm font-semibold transition-all border"
-                          style={{ borderColor: "var(--color-glass-border)", color: "var(--color-deep-slate)" }}
+                          className="flex-1 py-3 px-4 rounded-full text-sm font-semibold transition-all border cursor-pointer"
+                          style={{
+                            borderColor: "var(--color-glass-border)",
+                            color: "var(--color-deep-slate)",
+                          }}
                           onClick={() => setStep("form")}
                           disabled={isSubmitting}
                           type="button"
@@ -521,27 +746,27 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                           Go Back
                         </button>
                         <button
-                          className="flex-1 py-3 px-4 rounded-full text-sm font-semibold transition-all shadow-md"
+                          className="flex-1 py-3 px-4 rounded-full text-sm font-semibold transition-all shadow-md cursor-pointer"
                           style={{ background: "var(--color-rose-gold)", color: "white" }}
                           onClick={handleUpiConfirmation}
                           disabled={isSubmitting}
                           type="button"
                         >
-                          {isSubmitting ? "Verifying..." : "I've Paid"}
+                          {isSubmitting ? "Preparing Summary..." : "Continue to Confirm"}
                         </button>
                       </div>
                     </motion.div>
                   )}
 
-                  {/* Step 3: Success Screen */}
+                  {/* Step 3: Honest Reservation Summary + 1-Tap WhatsApp Handoff */}
                   {step === "success" && (
                     <motion.div
-                      className="p-8 md:p-12 flex flex-col items-center text-center"
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      className="p-6 sm:p-9 flex flex-col items-center text-center"
+                      initial={{ opacity: 0, scale: 0.96 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
                       <motion.div
-                        className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
+                        className="w-16 h-16 rounded-full flex items-center justify-center mb-5"
                         style={{
                           background: "var(--color-rose-gold)",
                           boxShadow: "0 12px 30px rgba(183, 110, 121, 0.3)",
@@ -550,32 +775,71 @@ export default function BookingModal({ isOpen, onClose }: BookingModalProps) {
                         animate={{ scale: 1 }}
                         transition={{ type: "spring", delay: 0.1 }}
                       >
-                        <CheckCircle2 size={36} color="white" />
+                        <CheckCircle2 size={32} color="white" />
                       </motion.div>
+
                       <h3
-                        className="text-2xl md:text-3xl font-bold mb-3"
+                        className="text-2xl font-bold mb-2"
                         style={{
                           fontFamily: "var(--font-display)",
                           color: "var(--color-deep-slate)",
                         }}
                       >
-                        You're All Set!
+                        You&apos;re Almost Set!
                       </h3>
                       <p
-                        className="text-sm md:text-base mb-8 max-w-sm"
+                        className="text-sm mb-5 max-w-md leading-relaxed"
                         style={{ color: "var(--color-deep-slate-light)" }}
                       >
-                        Your appointment for <strong>{formState.service}</strong> on{" "}
-                        <strong>{formState.date}</strong> at <strong>{formState.time}</strong>{" "}
-                        has been confirmed. We've sent the details to your phone, and you will receive a reminder 24 hours before your visit.
+                        Your reservation request for{" "}
+                        <strong style={{ color: "var(--color-deep-slate)" }}>
+                          {effectiveService}
+                        </strong>{" "}
+                        on{" "}
+                        <strong style={{ color: "var(--color-deep-slate)" }}>
+                          {formState.date}
+                        </strong>{" "}
+                        at{" "}
+                        <strong style={{ color: "var(--color-deep-slate)" }}>
+                          {formState.time}
+                        </strong>{" "}
+                        is prepared.{" "}
+                        {formState.paymentMethod === "upi"
+                          ? "Advance payment is pending desk verification — tap below to send your details (and screenshot if paid) on WhatsApp."
+                          : "Tap below to send this request to our reception desk on WhatsApp to lock in your chair."}
                       </p>
-                      <button
-                        className="btn-secondary w-full py-4 text-sm tracking-wide"
-                        onClick={handleClose}
-                        type="button"
-                      >
-                        Return to Website
-                      </button>
+
+                      {formState.offHoursBooking && (
+                        <div
+                          className="w-full mb-5 px-4 py-2.5 rounded-xl text-xs font-medium"
+                          style={{
+                            background: "rgba(183, 110, 121, 0.1)",
+                            color: "var(--color-rose-gold-dark)",
+                          }}
+                        >
+                          🌙 Flagged as After-Hours Priority — salon desk confirms from 9:00 AM IST.
+                        </div>
+                      )}
+
+                      <div className="flex flex-col w-full gap-3">
+                        <a
+                          href={whatsappConfirmUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => trackButtonClick("Booking WhatsApp Handoff")}
+                          className="w-full py-4 px-6 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                          style={{ background: "#16A34A", color: "#FFFFFF" }}
+                        >
+                          Send Booking on WhatsApp <ExternalLink size={16} />
+                        </a>
+                        <button
+                          className="btn-secondary w-full py-3.5 text-sm tracking-wide"
+                          onClick={handleClose}
+                          type="button"
+                        >
+                          Return to Website
+                        </button>
+                      </div>
                     </motion.div>
                   )}
                 </motion.div>

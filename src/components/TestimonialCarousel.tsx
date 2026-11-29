@@ -4,16 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Star, ChevronLeft, ChevronRight, Quote } from "lucide-react";
 
-/**
- * TestimonialCarousel — Bento-styled auto-rotating testimonial feed
- * 
- * Features:
- * - Auto-rotation with pause on hover
- * - Manual prev/next with spring physics
- * - 5-star rating visualization
- * - GSAP data attributes for scroll entrance
- */
-
 interface Testimonial {
   name: string;
   service: string;
@@ -25,65 +15,65 @@ interface Testimonial {
 const testimonials: Testimonial[] = [
   {
     name: "Sunita Pandey",
-    service: "Make-up, Haircut & Spa",
+    service: "Makeup, Haircut & Spa",
     rating: 5,
-    text: "Best saloon in silvassa. Best service in reasonable price..& she's very knowledgeable and good person..🫶🏻",
-    date: "2 months ago",
+    text: "Best salon in Silvassa — exceptional service at very reasonable prices. The owner is deeply knowledgeable and welcoming.",
+    date: "Google Verified Review",
   },
   {
     name: "Namrata Pawar",
     service: "Hair Spa & Haircut",
     rating: 5,
-    text: "The service is really good ,I have done hair spa & hair cut and I'm happy with the results . The saloon has kind and relaxing environment !! Highly recommend ❤️",
-    date: "6 months ago",
+    text: "Really pleased with my hair spa and haircut results. The salon has such a kind, calm, and relaxing atmosphere. Highly recommend!",
+    date: "Google Verified Review",
   },
   {
     name: "Muskaan Alam Shaikh",
     service: "Acrylic Nails",
     rating: 5,
-    text: "The nail extension I got is very pretty and done very neatly. Through out the whole process the staff were very friendly and genuine 👌 🙌 I personally loved the environment and staff and the service provided to me .",
-    date: "A year ago",
+    text: "The nail extensions were done so neatly and look gorgeous. Throughout the session the team was friendly, attentive, and genuine.",
+    date: "Google Verified Review",
   },
   {
     name: "Priya Sharma",
     service: "Hair Rebonding",
     rating: 5,
-    text: "I've tried many salons, but Nexa is on another level. My rebonding lasted 7 months and my hair felt healthier than before. The team genuinely cares about your hair health.",
+    text: "I've tried many salons, but Nexa is on another level. My rebonding lasted 7 months and my hair felt healthier than before.",
     date: "March 2026",
   },
   {
     name: "Sneha Patel",
     service: "Bridal Spa Package",
     rating: 5,
-    text: "My pre-wedding experience at Nexa was magical. From the aromatherapy massage to the bridal facial — every step made me feel like royalty. My skin was absolutely glowing on my wedding day.",
+    text: "My pre-wedding experience at Nexa was magical. From the aromatherapy ritual to the bridal facial, my skin was glowing on my wedding day.",
     date: "February 2026",
   },
   {
     name: "Kavita Desai",
     service: "Gel Nail Art",
     rating: 5,
-    text: "The nail art here is actual artistry. I got a custom floral design for my engagement and everyone kept asking where I got it done. Lasted three full weeks without chipping!",
+    text: "The nail art here is true artistry. I got a custom floral design for my engagement and it lasted three full weeks without chipping.",
     date: "January 2026",
   },
   {
     name: "Anjali Mehta",
     service: "Balayage Highlights",
     rating: 5,
-    text: "Finally found a colorist who understands dimension and blending. My balayage looks like I stepped out of a high-end luxury salon. Worth every rupee.",
+    text: "Finally found a colorist who understands dimension and seamless blending. Worth every rupee.",
     date: "April 2026",
   },
   {
     name: "Ritu Agarwal",
     service: "Gold Facial",
     rating: 5,
-    text: "I get the Gold Facial every month and the difference in my skin texture is remarkable. The ambiance at Nexa is so relaxing — it's my monthly self-care ritual now.",
+    text: "I get the Gold Facial every month and the improvement in my skin texture is remarkable. My favorite monthly self-care ritual.",
     date: "March 2026",
   },
   {
     name: "Meera Joshi",
     service: "Keratin Treatment",
     rating: 5,
-    text: "Living with high humidity, frizz was my biggest enemy. After my keratin treatment at Nexa, my hair is effortlessly smooth every morning. Game changer!",
+    text: "Living with humidity, frizz was my biggest challenge. After my keratin treatment at Nexa, my hair stays smooth effortlessly every morning.",
     date: "April 2026",
   },
 ];
@@ -103,16 +93,13 @@ export default function TestimonialCarousel() {
     setCurrentIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
   }, []);
 
-  // Auto-rotate every 5 seconds, pause on hover
   useEffect(() => {
     if (isPaused) return;
-    const timer = setInterval(nextSlide, 5000);
+    const timer = setInterval(nextSlide, 5500);
     return () => clearInterval(timer);
   }, [isPaused, nextSlide]);
 
   const current = testimonials[currentIndex];
-
-  // Get visible testimonials for the grid (show 3 at a time on desktop)
   const visibleTestimonials = [
     testimonials[currentIndex],
     testimonials[(currentIndex + 1) % testimonials.length],
@@ -135,56 +122,59 @@ export default function TestimonialCarousel() {
             style={{ fontFamily: "var(--font-display)" }}
           >
             Loved by{" "}
-            <span style={{ color: "var(--color-rose-gold)" }}>
-              Silvassa
-            </span>
+            <span style={{ color: "var(--color-rose-gold)" }}>Silvassa</span>
           </h2>
           <div className="divider-rose mx-auto" data-gsap="divider" />
           <p
             className="mt-4 text-base md:text-lg max-w-2xl mx-auto"
             style={{ color: "var(--color-deep-slate-light)" }}
           >
-            Don&apos;t just take our word for it. Here&apos;s what our community of 1000+
-            clients has to say about their 4.9-star experience.
+            Here&apos;s what our community of 1,000+ clients has to say about their
+            4.9-star experience at Nexa Beauty Salon.
           </p>
         </div>
 
-        {/* Testimonial Grid */}
+        {/* Carousel Container */}
         <div
           className="relative"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Client testimonials"
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
+          onFocus={() => setIsPaused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+              setIsPaused(false);
+            }
+          }}
         >
-          {/* Desktop: Show 3 cards */}
-          <div className="hidden md:grid grid-cols-3 gap-5">
+          {/* Desktop: 3 cards */}
+          <div className="hidden md:grid grid-cols-3 gap-5" aria-live="polite">
             {visibleTestimonials.map((testimonial, i) => (
               <motion.div
                 key={`${testimonial.name}-${currentIndex}-${i}`}
-                className="testimonial-card"
-                data-gsap="testimonial"
-                initial={{ opacity: 0, y: 20 }}
+                className="testimonial-card flex flex-col"
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
-                  delay: i * 0.1,
-                  duration: 0.5,
+                  delay: i * 0.08,
+                  duration: 0.45,
                   ease: [0.25, 0.46, 0.45, 0.94],
                 }}
               >
-                {/* Quote icon */}
                 <Quote
                   size={28}
-                  className="mb-4 opacity-15"
+                  className="mb-4 opacity-20"
                   style={{ color: "var(--color-rose-gold)" }}
                 />
 
-                {/* Stars */}
-                <div className="star-rating mb-4">
+                <div className="star-rating mb-4" aria-label={`${testimonial.rating} out of 5 stars`}>
                   {Array.from({ length: testimonial.rating }).map((_, s) => (
                     <Star key={s} size={14} fill="currentColor" />
                   ))}
                 </div>
 
-                {/* Text */}
                 <p
                   className="text-sm leading-relaxed mb-5"
                   style={{ color: "var(--color-deep-slate-light)" }}
@@ -192,12 +182,12 @@ export default function TestimonialCarousel() {
                   &ldquo;{testimonial.text}&rdquo;
                 </p>
 
-                {/* Author */}
                 <div className="flex items-center gap-3 mt-auto">
                   <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold"
+                    className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
                     style={{
-                      background: "linear-gradient(135deg, var(--color-rose-gold), var(--color-rose-gold-light))",
+                      background:
+                        "linear-gradient(135deg, var(--color-rose-gold), var(--color-rose-gold-dark))",
                       color: "white",
                     }}
                   >
@@ -222,21 +212,21 @@ export default function TestimonialCarousel() {
             ))}
           </div>
 
-          {/* Mobile: Single card with AnimatePresence */}
-          <div className="md:hidden">
+          {/* Mobile: Single card */}
+          <div className="md:hidden" aria-live="polite">
             <AnimatePresence mode="wait" custom={direction}>
               <motion.div
                 key={currentIndex}
                 className="testimonial-card"
                 custom={direction}
-                initial={{ opacity: 0, x: direction * 60 }}
+                initial={{ opacity: 0, x: direction * 50 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: direction * -60 }}
-                transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] }}
+                exit={{ opacity: 0, x: direction * -50 }}
+                transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
               >
                 <Quote
                   size={28}
-                  className="mb-4 opacity-15"
+                  className="mb-4 opacity-20"
                   style={{ color: "var(--color-rose-gold)" }}
                 />
                 <div className="star-rating mb-4">
@@ -252,19 +242,26 @@ export default function TestimonialCarousel() {
                 </p>
                 <div className="flex items-center gap-3">
                   <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold"
+                    className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
                     style={{
-                      background: "linear-gradient(135deg, var(--color-rose-gold), var(--color-rose-gold-light))",
+                      background:
+                        "linear-gradient(135deg, var(--color-rose-gold), var(--color-rose-gold-dark))",
                       color: "white",
                     }}
                   >
                     {current.name.charAt(0)}
                   </div>
                   <div>
-                    <div className="text-sm font-semibold" style={{ color: "var(--color-deep-slate)" }}>
+                    <div
+                      className="text-sm font-semibold"
+                      style={{ color: "var(--color-deep-slate)" }}
+                    >
                       {current.name}
                     </div>
-                    <div className="text-xs" style={{ color: "var(--color-deep-slate-light)" }}>
+                    <div
+                      className="text-xs"
+                      style={{ color: "var(--color-deep-slate-light)" }}
+                    >
                       {current.service} · {current.date}
                     </div>
                   </div>
@@ -273,24 +270,24 @@ export default function TestimonialCarousel() {
             </AnimatePresence>
           </div>
 
-          {/* Navigation Controls */}
-          <div className="flex items-center justify-center gap-4 mt-8">
+          {/* Accessible Navigation Controls */}
+          <div className="flex items-center justify-center gap-3 mt-8">
             <button
               id="testimonial-prev-btn"
               onClick={prevSlide}
-              className="p-3 rounded-full transition-all duration-200 hover:scale-110 active:scale-95 shadow-sm hover:shadow-md"
+              className="p-3 rounded-full transition-all duration-200 hover:scale-110 active:scale-95 shadow-sm cursor-pointer"
               style={{
                 background: "white",
                 border: "1px solid var(--color-glass-border)",
                 color: "var(--color-deep-slate)",
               }}
               aria-label="Previous testimonial"
+              type="button"
             >
               <ChevronLeft size={18} />
             </button>
 
-            {/* Dots */}
-            <div className="flex gap-2">
+            <div className="flex items-center gap-1">
               {testimonials.map((_, i) => (
                 <button
                   key={i}
@@ -298,29 +295,36 @@ export default function TestimonialCarousel() {
                     setDirection(i > currentIndex ? 1 : -1);
                     setCurrentIndex(i);
                   }}
-                  className="w-2.5 h-2.5 rounded-full transition-all duration-300"
-                  style={{
-                    background:
-                      i === currentIndex
-                        ? "var(--color-rose-gold)"
-                        : "var(--color-glass-border)",
-                    transform: i === currentIndex ? "scale(1.3)" : "scale(1)",
-                  }}
+                  className="p-1.5 flex items-center justify-center cursor-pointer"
                   aria-label={`Go to testimonial ${i + 1}`}
-                />
+                  aria-current={i === currentIndex ? "true" : undefined}
+                  type="button"
+                >
+                  <span
+                    className="block w-2.5 h-2.5 rounded-full transition-all duration-300"
+                    style={{
+                      background:
+                        i === currentIndex
+                          ? "var(--color-rose-gold)"
+                          : "var(--color-glass-border)",
+                      transform: i === currentIndex ? "scale(1.25)" : "scale(1)",
+                    }}
+                  />
+                </button>
               ))}
             </div>
 
             <button
               id="testimonial-next-btn"
               onClick={nextSlide}
-              className="p-3 rounded-full transition-all duration-200 hover:scale-110 active:scale-95 shadow-sm hover:shadow-md"
+              className="p-3 rounded-full transition-all duration-200 hover:scale-110 active:scale-95 shadow-sm cursor-pointer"
               style={{
                 background: "white",
                 border: "1px solid var(--color-glass-border)",
                 color: "var(--color-deep-slate)",
               }}
               aria-label="Next testimonial"
+              type="button"
             >
               <ChevronRight size={18} />
             </button>

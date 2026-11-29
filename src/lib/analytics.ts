@@ -1,28 +1,37 @@
 /**
- * Nexa Beauty - Custom Analytics Tracker
- * 
- * A privacy-friendly, lightweight analytics tracker.
- * In a production environment, this would send data to a backend database
- * (like Supabase or Firebase) or a service like Google Analytics 4.
- * Currently, it logs events to the console and localStorage for demonstration.
+ * Nexa Beauty - Lightweight Client Analytics Tracker
+ *
+ * Logs interactions to localStorage (up to 100 recent events) for local preview
+ * and dispatches events to GA4 when `window.gtag` is configured.
  */
 
-export type EventCategory = 'page_view' | 'button_click' | 'form_submit' | 'section_view';
+export type EventCategory = "page_view" | "button_click" | "form_submit" | "section_view";
+
+export type EventMetadata = Record<string, string | number | boolean | undefined>;
 
 export interface AnalyticsEvent {
   eventName: string;
   category: EventCategory;
   timestamp: string;
-  metadata?: Record<string, any>;
+  metadata?: EventMetadata;
 }
 
-// Track a specific event
+interface WindowWithGtag extends Window {
+  gtag?: (
+    command: "event" | "config" | "js",
+    targetIdOrEventName: string | Date,
+    params?: EventMetadata
+  ) => void;
+}
+
+const STORAGE_KEY = "nexa_analytics_events";
+
 export const trackEvent = (
   eventName: string,
   category: EventCategory,
-  metadata: Record<string, any> = {}
+  metadata: EventMetadata = {}
 ) => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
 
   const event: AnalyticsEvent = {
     eventName,
@@ -31,46 +40,53 @@ export const trackEvent = (
     metadata: {
       ...metadata,
       url: window.location.pathname,
-      userAgent: navigator.userAgent,
     },
   };
 
-  // Log to console for debugging
-  console.log(`[Analytics Event Tracked]: ${category} - ${eventName}`, event);
+  if (process.env.NODE_ENV === "development") {
+    console.debug(`[Analytics]: ${category} - ${eventName}`, event);
+  }
 
-  // Send event to Google Analytics 4 (GA4) if available
-  if (typeof window !== 'undefined' && (window as any).gtag) {
-    (window as any).gtag('event', eventName, {
+  const win = window as WindowWithGtag;
+  if (typeof win.gtag === "function") {
+    win.gtag("event", eventName, {
       event_category: category,
       ...metadata,
     });
   }
 
-  // In production, you might also fetch('/api/analytics', { method: 'POST', body: JSON.stringify(event) })
-  
-  // For demo purposes, we'll store a short history in localStorage
   try {
-    const existing = JSON.parse(localStorage.getItem('nexa_analytics_events') || '[]');
+    const existing: AnalyticsEvent[] = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) || "[]"
+    );
     existing.push(event);
-    // Keep only the last 100 events to prevent quota issues
     if (existing.length > 100) existing.shift();
-    localStorage.setItem('nexa_analytics_events', JSON.stringify(existing));
-  } catch (e) {
-    console.error("Failed to save analytics event", e);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+  } catch {
+    // Ignore storage quota / private mode failures gracefully
   }
 };
 
-// Helper for page views
+export const getStoredAnalyticsEvents = (): AnalyticsEvent[] => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AnalyticsEvent[]) : [];
+  } catch {
+    return [];
+  }
+};
+
 export const trackPageView = (pageName: string) => {
-  trackEvent(pageName, 'page_view');
+  trackEvent(pageName, "page_view");
 };
 
-// Helper for button clicks
 export const trackButtonClick = (buttonName: string, location?: string) => {
-  trackEvent(buttonName, 'button_click', { location });
+  trackEvent(buttonName, "button_click", location ? { location } : {});
 };
 
-// Helper for form submissions
-export const trackFormSubmit = (formName: string, success: boolean = true) => {
-  trackEvent(formName, 'form_submit', { success });
+export const trackFormSubmit = (formName: string, success = true) => {
+  trackEvent(formName, "form_submit", { success });
 };

@@ -86,7 +86,7 @@ export default function WhyChooseNexa() {
 
         {/* Reasons Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {reasons.map((reason, index) => (
+          {reasons.map((reason) => (
             <motion.div
               key={reason.title}
               className="bento-card flex flex-col"
