@@ -17,6 +17,7 @@ import { trackPageView, trackButtonClick } from "@/lib/analytics";
 export default function HomeClient() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [preselectedService, setPreselectedService] = useState("");
+  const [activeServiceId, setActiveServiceId] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
   useGsapNarrative(mainRef);
@@ -36,14 +37,26 @@ export default function HomeClient() {
     setPreselectedService("");
   }, []);
 
+  const handleExploreVeganColor = useCallback(() => {
+    trackButtonClick("Hero Zero-Bleach Vegan Colour CTA");
+    setActiveServiceId("color-highlights-3d");
+  }, []);
+
   return (
     <>
       <Navbar onBookingOpen={() => handleBookingOpen()} />
 
       <main ref={mainRef} id="main-content">
-        <HeroScrollytelling onBookingOpen={() => handleBookingOpen()} />
+        <HeroScrollytelling
+          onBookingOpen={() => handleBookingOpen()}
+          onExploreVeganColor={handleExploreVeganColor}
+        />
 
-        <BentoServiceGrid onBookService={handleBookingOpen} />
+        <BentoServiceGrid
+          onBookService={handleBookingOpen}
+          activeServiceId={activeServiceId}
+          onActiveServiceChange={setActiveServiceId}
+        />
 
         <MakeupGallery />
 

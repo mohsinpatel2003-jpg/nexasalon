@@ -19,9 +19,9 @@ const values = [
   },
   {
     icon: Leaf,
-    title: "Premium Products Only",
+    title: "0% Bleach · Pure Vegan Colour",
     description:
-      "We exclusively use L'Oréal Professional, Schwarzkopf, MAC Cosmetics, and other internationally acclaimed brands — because your hair and skin deserve nothing less.",
+      "Our hair colour services use 100% pure natural and vegan pigments without a single drop of bleach, alongside authentic L'Oréal, Schwarzkopf, and MAC cosmetics.",
   },
   {
     icon: Shield,
@@ -95,10 +95,17 @@ export default function AboutSection() {
               >
                 <div
                   className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
-                  style={{
-                    background: "rgba(183, 110, 121, 0.08)",
-                    color: "var(--color-rose-gold)",
-                  }}
+                  style={
+                    value.icon === Leaf
+                      ? {
+                          background: "rgba(21, 128, 61, 0.1)",
+                          color: "#15803D",
+                        }
+                      : {
+                          background: "rgba(183, 110, 121, 0.08)",
+                          color: "var(--color-rose-gold)",
+                        }
+                  }
                 >
                   <value.icon size={20} strokeWidth={1.5} />
                 </div>

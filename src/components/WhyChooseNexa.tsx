@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Shield, Award, Sparkles, Heart, Star, Clock } from "lucide-react";
+import { Shield, Award, Leaf, Heart, Star, Clock } from "lucide-react";
 
 /**
  * WhyChooseNexa — Conversion-focused trust & differentiator section
@@ -19,10 +19,11 @@ const reasons = [
       "Our stylists are trained by L'Oréal, Wella, and Schwarzkopf Professional — bringing international-grade skills to every appointment.",
   },
   {
-    icon: Sparkles,
-    title: "Premium Products Only",
+    icon: Leaf,
+    title: "0% Bleach · Pure Vegan Colour",
     description:
-      "We never use local or duplicate products. Every treatment uses 100% original, salon-grade professional products that protect your hair and skin.",
+      "We colour hair with 100% pure natural and vegan formulas without a single drop of bleach — protecting your hair's natural health, softness, and lasting shine.",
+    highlight: true,
   },
   {
     icon: Shield,
@@ -99,10 +100,18 @@ export default function WhyChooseNexa() {
             >
               <div
                 className="w-12 h-12 rounded-2xl flex items-center justify-center mb-5"
-                style={{
-                  background: "linear-gradient(135deg, rgba(183,110,121,0.08), rgba(224,191,184,0.08))",
-                  color: "var(--color-rose-gold)",
-                }}
+                style={
+                  "highlight" in reason && reason.highlight
+                    ? {
+                        background: "rgba(21, 128, 61, 0.1)",
+                        color: "#15803D",
+                      }
+                    : {
+                        background:
+                          "linear-gradient(135deg, rgba(183,110,121,0.08), rgba(224,191,184,0.08))",
+                        color: "var(--color-rose-gold)",
+                      }
+                }
               >
                 <reason.icon size={22} strokeWidth={1.5} />
               </div>

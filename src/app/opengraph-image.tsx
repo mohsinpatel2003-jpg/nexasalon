@@ -69,7 +69,7 @@ export default function OpenGraphImage() {
               fontFamily: "sans-serif",
             }}
           >
-            Hair Rebonding · Keratin · Balayage · Bridal Artistry · Facials &amp; Nails
+            0% Bleach Pure Vegan Hair Colour · Rebonding · Keratin · Bridal &amp; Nails
           </div>
         </div>
 

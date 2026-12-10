@@ -1,19 +1,31 @@
 import type { Metadata } from "next";
-import { Playfair_Display, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import LenisProvider from "@/components/LenisProvider";
 import { SERVICES } from "@/data/services";
 import "./globals.css";
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  style: ["normal", "italic"],
+const playfair = localFont({
+  src: [
+    {
+      path: "./fonts/playfair-display-latin.woff2",
+      weight: "400 900",
+      style: "normal",
+    },
+    {
+      path: "./fonts/playfair-display-italic-latin.woff2",
+      weight: "400 900",
+      style: "italic",
+    },
+  ],
   variable: "--font-playfair",
   display: "swap",
 });
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
+const dmSans = localFont({
+  src: "./fonts/dm-sans-latin.woff2",
+  weight: "100 1000",
+  style: "normal",
   variable: "--font-dm-sans",
   display: "swap",
 });
@@ -29,9 +41,13 @@ export const metadata: Metadata = {
     template: "%s | Nexa Beauty Salon Silvassa",
   },
   description:
-    "Nexa Beauty Salon, Silvassa — Luxury salon for hair rebonding, keratin treatments, bridal makeup, facials, hair colour & nail art. Trained by L'Oréal, Wella & Schwarzkopf Professional. 4.9★ Google rated | 1,000+ happy clients.",
+    "Nexa Beauty Salon, Silvassa — Silvassa's luxury salon for 0% bleach, 100% pure natural & vegan hair colour, hair rebonding, keratin treatments, bridal makeup, facials & nail art. 4.9★ Google rated | 1,000+ happy clients.",
   keywords: [
     "best salon in Silvassa",
+    "bleach free hair colour Silvassa",
+    "vegan hair colour Silvassa",
+    "natural hair colour Silvassa",
+    "no bleach balayage Silvassa",
     "luxury salon Silvassa",
     "hair rebonding Silvassa",
     "bridal makeup Silvassa",
@@ -49,9 +65,9 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Nexa Beauty Salon" }],
   openGraph: {
-    title: "Nexa Beauty Salon | Best Premium Salon in Silvassa",
+    title: "Nexa Beauty Salon | Zero-Bleach Vegan Hair Colour & Luxury Salon in Silvassa",
     description:
-      "Silvassa's trusted luxury salon for hair, skin, nails & bridal artistry. 4.9★ rated by clients. Visit Premaldeep Square, Kilvani Naka.",
+      "Silvassa's trusted luxury salon featuring 0% bleach, 100% pure natural & vegan hair colour alongside hair, skin, nails & bridal artistry. 4.9★ rated at Premaldeep Square, Kilvani Naka.",
     url: "https://nexabeautysalon.com",
     siteName: "Nexa Beauty Salon",
     locale: "en_IN",
@@ -59,9 +75,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nexa Beauty Salon | Best Premium Salon in Silvassa",
+    title: "Nexa Beauty Salon | Zero-Bleach Vegan Hair Colour & Luxury Salon in Silvassa",
     description:
-      "Transform your look at Silvassa's top-rated luxury salon. Hair, skin, bridal & nail artistry.",
+      "100% pure natural & vegan hair colour with 0% bleach, plus bridal, skin & nail artistry at Silvassa's top-rated salon.",
   },
   robots: {
     index: true,

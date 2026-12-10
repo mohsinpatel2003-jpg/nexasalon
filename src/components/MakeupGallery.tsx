@@ -65,8 +65,8 @@ const galleryImages: GalleryImage[] = [
   },
   {
     src: "/images/gallery-balayage.png",
-    alt: "Balayage Highlights — Nexa Beauty Salon Silvassa",
-    label: "Balayage Colour",
+    alt: "Zero-Bleach Pure Natural & Vegan Balayage — Nexa Beauty Salon Silvassa",
+    label: "0% Bleach Vegan Balayage",
     className: "col-span-1 row-span-1",
     albumLink: "https://photos.app.goo.gl/Dn2NYoWCm5NxrPGz5",
   },
